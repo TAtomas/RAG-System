@@ -13,10 +13,8 @@ nlp_router =APIRouter(
     prefix="/api/v1/nlp",
     tags =["api_v1" ,"nlp"]
 )
-idx = 0
 @nlp_router.post("/index/push/{project_id}")
 async def index_project(request:Request,project_id:str ,push_request:PushRequest):
-    global idx
     project_model =await ProjectModel.create_instance(
         db_client=request.app.db_client
     )
@@ -44,7 +42,7 @@ async def index_project(request:Request,project_id:str ,push_request:PushRequest
     has_record=True
     page_no=1
     inserted_items_count=0
-    #idx=0
+    idx=0
    
     while has_record :
         page_chunks=await chunk_model.get_project_chunks(project_id=project.id,page_no=page_no)
@@ -62,7 +60,7 @@ async def index_project(request:Request,project_id:str ,push_request:PushRequest
                 project=project,
                 chunks=page_chunks,
                 chunks_ids=chunks_ids,
-                do_reset=push_request.do_reset
+                do_reset=bool(push_request.do_reset and page_no == 2)
             )
             inserted_items_count+=len(page_chunks)
             logger.info(f"chunk id: {page_chunks[0].id}")
@@ -108,6 +106,9 @@ async def get_project_index_info(request:Request ,project_id :str):
         template_parser=request.app.template_parser
     )
 
+    collection_name=nlp_controller.create_collection_name(project_id=project.project_id)
+    if not request.app.vector_db_client.is_collection_existed(collection_name):
+        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"signal":"index_not_found_run_processing_and_indexing_first"})
     collection_info =nlp_controller.get_vector_db_collection_info(project=project)
 
     return JSONResponse(
@@ -134,6 +135,9 @@ async def search_index(request:Request,project_id:str,search_rquest :SearchReque
         template_parser=request.app.template_parser
     )
 
+    collection_name=nlp_controller.create_collection_name(project_id=project.project_id)
+    if not request.app.vector_db_client.is_collection_existed(collection_name):
+        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"signal":"index_not_found_run_processing_and_indexing_first"})
     result =nlp_controller.search_vector_db_collection(project=project ,text=search_rquest.text,limit=search_rquest.limit)
     if not result:
         return  JSONResponse(
@@ -167,6 +171,9 @@ async def search_index(request:Request,project_id:str,search_rquest :SearchReque
         template_parser=request.app.template_parser
     )
 
+    collection_name=nlp_controller.create_collection_name(project_id=project.project_id)
+    if not request.app.vector_db_client.is_collection_existed(collection_name):
+        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"signal":"index_not_found_run_processing_and_indexing_first"})
     answer,full_prompt,chat_histor=nlp_controller.answer_rag_questions(
         project=project,
         query=search_rquest.text,

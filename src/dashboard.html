@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RAG Studio</title>
+  <style>
+    :root{font-family:system-ui,"Segoe UI",sans-serif;color:#e8edf5;background:#0c1220}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#182a48,#0c1220 48%);min-height:100vh}header{padding:28px max(24px,calc((100vw - 1180px)/2));border-bottom:1px solid #26344a;display:flex;justify-content:space-between;align-items:center}h1{font-size:26px;margin:0}header span,.muted{color:#9aabc4}main{max-width:1180px;margin:32px auto;padding:0 20px;display:grid;grid-template-columns:370px 1fr;gap:22px}.card{background:#151e30;border:1px solid #2a3951;border-radius:20px;padding:24px;box-shadow:0 16px 40px #0002}h2{margin:0 0 8px;font-size:20px}.step{color:#58d7bf;font-size:13px;font-weight:700;margin-bottom:8px}label{display:block;margin:20px 0 8px;font-weight:600}input,textarea{width:100%;background:#0d1627;color:#fff;border:1px solid #354762;border-radius:12px;padding:13px;font:inherit;outline:none}input:focus,textarea:focus{border-color:#57ceb9}input[type=file]{cursor:pointer}textarea{min-height:115px;resize:vertical}button{border:0;border-radius:12px;background:#58d7bf;color:#10212a;padding:13px 17px;font:inherit;font-weight:700;cursor:pointer}button.secondary{background:#263b56;color:#dce8f5}button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.status{min-height:48px;margin-top:18px;padding:12px;border-radius:12px;background:#203047;color:#bed2e6}.status.error{background:#4b2631;color:#ffcad1}.answer{min-height:180px;margin-top:20px;padding:22px;border-radius:15px;background:#0d1627;border:1px solid #30415b;line-height:1.9;white-space:pre-wrap}.answer.empty{color:#8fa3bd}.wide{display:flex;flex-direction:column}.hint{font-size:13px;line-height:1.7;color:#9aabc4}footer{text-align:center;color:#71849d;padding:22px}@media(max-width:800px){main{grid-template-columns:1fr}header{padding:22px}}
+  </style>
+</head>
+<body>
+<header><h1>✦ RAG Studio</h1><span>ارفع مستنداتك واسألها</span></header>
+<main>
+  <section class="card">
+    <div class="step">01 / إعداد المعرفة</div><h2>مستندات المشروع</h2><p class="muted">ملفات PDF و TXT في مكان واحد.</p>
+    <label for="project">رقم المشروع (Project ID)</label><input id="project" type="number" min="1" step="1" inputmode="numeric" placeholder="مثال: 1"><p class="hint">اكتب رقم المشروع، مثل 1 أو 2. كل رقم له مستنداته وفهرسه الخاص.</p>
+    <label for="files">اختر الملفات</label><input id="files" type="file" accept=".pdf,.txt,application/pdf,text/plain" multiple>
+    <div class="actions"><button id="upload">رفع الملفات</button><button id="process" class="secondary">معالجة الملفات</button><button id="index" class="secondary">فهرسة المقاطع</button><button id="prepare" class="secondary">معالجة وفهرسة</button></div>
+    <label for="fileId">اسم الملف المرفوع للمعالجة الاختيارية</label><input id="fileId" placeholder="اتركه فارغًا لمعالجة كل الملفات"><p class="hint">بعد الرفع يظهر اسم الملف هنا تلقائيًا. امسحه لو عايز تعالج كل ملفات المشروع.</p>
+    <div id="status" class="status" role="status">جاهز للبدء.</div>
+  </section>
+  <section class="card wide">
+    <div class="step">02 / المحادثة</div><h2>اسأل مستنداتك</h2><p class="muted">بعد المعالجة والفهرسة، اكتب سؤالك هنا.</p>
+    <label for="question">سؤالك</label><textarea id="question" placeholder="مثال: ما أهم النقاط المذكورة في المستند؟"></textarea>
+    <div class="actions"><button id="ask">إرسال السؤال ←</button><button id="search" class="secondary">بحث فقط</button><button id="info" class="secondary">معلومات الفهرس</button></div>
+    <div id="answer" class="answer empty" aria-live="polite">الإجابة ستظهر هنا.</div>
+    <label>نتائج البحث ومعلومات الفهرس</label><div id="results" class="answer empty" aria-live="polite">النتائج ستظهر هنا.</div>
+  </section>
+</main><footer>RAG Studio · واجهة أولية</footer>
+<script>
+  const $=id=>document.getElementById(id);
+  const buttons=['upload','process','index','prepare','ask','search','info'];
+  function busy(value){buttons.forEach(id=>$(id).disabled=value)}
+  function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error)}
+  function project(){const value=$('project').value.trim();if(!/^[1-9][0-9]*$/.test(value))throw Error('اكتب رقم Project ID صحيحًا يبدأ من 1.');return value}
+  async function api(path,options={}){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);try{const response=await fetch(path,{...options,signal:controller.signal});let body;try{body=await response.json()}catch{throw Error(`الخادم رجّع خطأ HTTP ${response.status}. راجع التيرمنال.`)}if(!response.ok){if(body.signal==='index_not_found_run_processing_and_indexing_first')throw Error('المشروع ده لسه ملوش فهرس. ارفع ملفًا ثم اضغط «معالجة وفهرسة».');throw Error(typeof body.detail==='string'?body.detail:(body.signal||`خطأ HTTP ${response.status}. راجع التيرمنال.`))}return body}catch(error){if(error.name==='AbortError')throw Error('الطلب استغرق أكثر من دقيقتين. راجع التيرمنال واتصال الموديل.');throw error}finally{clearTimeout(timer)}}
+  async function run(action,target){busy(true);try{await action()}catch(error){const message=String(error.message||error);status(message,true);if(target){$(target).textContent=`تعذر إكمال الطلب: ${message}`;$(target).classList.remove('empty')}}finally{busy(false)}}
+  const jsonBody=data=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  async function processFiles(){const p=project();status('جاري تقسيم المستندات...');const data={do_reset:1};if($('fileId').value.trim())data.file_id=$('fileId').value.trim();const result=await api(`/api/v1/data/process/${p}`,jsonBody(data));status(`تم تجهيز ${result.inserted_chunks} مقطع من ${result.processed_files} ملف.`);return result}
+  async function indexFiles(){const p=project();status('جاري فهرسة المقاطع، وقد يستغرق ذلك بعض الوقت...');const result=await api(`/api/v1/nlp/index/push/${p}`,jsonBody({do_reset:1}));status(`جاهز للأسئلة: تمت فهرسة ${result.inserted_items_count} مقطع.`);return result}
+  $('upload').onclick=()=>run(async()=>{const p=project(),files=$('files').files;if(!files.length)throw Error('اختر ملفًا واحدًا على الأقل.');let done=0;for(const file of files){status(`جاري رفع ${file.name}...`);const form=new FormData();form.append('file',file);const result=await api(`/api/v1/data/upload/${p}`,{method:'POST',body:form});done++;$('fileId').value=result.asset_name||''}status(`تم رفع ${done} ملف. يمكنك الآن معالجة الملفات.`)});
+  $('process').onclick=()=>run(processFiles);
+  $('index').onclick=()=>run(indexFiles);
+  $('prepare').onclick=()=>run(async()=>{await processFiles();await indexFiles()});
+  $('ask').onclick=()=>run(async()=>{const p=project(),text=$('question').value.trim();if(!text)throw Error('اكتب سؤالك أولًا.');$('answer').textContent='جاري البحث وصياغة الإجابة...';$('answer').classList.add('empty');status('جاري البحث في المستندات...');const result=await api(`/api/v1/nlp/index/answer/${p}`,jsonBody({text,limit:5}));$('answer').textContent=result.answer||'لم تتوفر إجابة.';$('answer').classList.remove('empty');status('اكتمل الرد.')},'answer');
+  $('search').onclick=()=>run(async()=>{const p=project(),text=$('question').value.trim();if(!text)throw Error('اكتب نص البحث أولًا.');$('results').textContent='جاري استرجاع النتائج...';const result=await api(`/api/v1/nlp/index/search/${p}`,jsonBody({text,limit:5}));$('results').textContent=(result.result||[]).map((item,i)=>`${i+1}. درجة التشابه: ${item.score?.toFixed(3)??'—'}\n${item.text}`).join('\n\n')||'لا توجد نتائج.';$('results').classList.remove('empty');status('اكتمل البحث.')},'results');
+  $('info').onclick=()=>run(async()=>{const result=await api(`/api/v1/nlp/index/info/${project()}`);$('results').textContent=JSON.stringify(result.inserted_items_count,null,2);$('results').classList.remove('empty');status('تم جلب معلومات الفهرس.')},'results');
+</script>
+</body></html>

@@ -55,9 +55,9 @@ async def upload_data(request:Request,project_id , file :UploadFile ,
     except Exception as e :
         logger.error(f"error while uploading a file : {e}")
         return JSONResponse(
-            status_code = status.HTTP_400_BAD_REQUSET,
+            status_code = status.HTTP_400_BAD_REQUEST,
             content={
-                "signal":ResponseSignal.FILE_UPLOAD_FAILED
+                "signal":ResponseSignal.FILE_UPLOAD_FAILED.value
             }
 
         )
@@ -79,6 +79,7 @@ async def upload_data(request:Request,project_id , file :UploadFile ,
         {
           "content": ResponseSignal.FILE_UPLOAD_SUCCESS.value,
           "file_id": str(asset_recort.id),
+          "asset_name": asset_recort.asset_name,
         }
     )
 

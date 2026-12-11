@@ -1,4 +1,6 @@
 from fastapi import FastAPI 
+from fastapi.responses import FileResponse
+from pathlib import Path
 from routes import base,data,nlp
 from motor.motor_asyncio import  AsyncIOMotorClient
 from helpers.config import get_settings
@@ -7,6 +9,11 @@ from stores.vectordb.VectorDBProviderFactory import VectorDBProviderFactory
 from stores.llm.templates.template_parser import TemplateParser
 
 app = FastAPI()
+
+@app.get('/', include_in_schema=False)
+@app.get('/dashboard', include_in_schema=False)
+async def dashboard():
+    return FileResponse(Path(__file__).parent / 'dashboard.html')
 
 @app.on_event("startup")
 async def startup_span():

@@ -44,7 +44,7 @@ class NLPController(BaseController):
             do_reset=do_reset
             )
 
-        _=self.vectordb_client.insert_many(
+        inserted=self.vectordb_client.insert_many(
             collection_name=collection_name,
             texts=texts,
             vectors=vectors,
@@ -52,7 +52,7 @@ class NLPController(BaseController):
             record_ids=chunks_ids,
         )
 
-        return True
+        return inserted
 
     def search_vector_db_collection(self,project:Project,text:str ,limit:int =10):
 

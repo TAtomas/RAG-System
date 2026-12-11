@@ -1,6 +1,8 @@
 from enum import Enum
 
 class ResponseSignal(Enum):
+    FILE_ID_ERROR = 'file_id_error'
+    NO_FILES_ERROR = 'no_files_error'
 
     FILE_VALIDATED_SUCCESS = "file_validate_successfully"
     FILE_TYPE_NOT_SUPPORTED = "file_type_not_supported"
