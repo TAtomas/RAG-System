@@ -5,6 +5,7 @@ from models.ProjectModel import ProjectModel
 from controllers import NLPController
 from models.ChunkModel import ChunkModel
 from models.enums import ResponseSignal
+from fastapi.concurrency import run_in_threadpool
 import logging
 
 logger =logging.getLogger('uvicorn.error')
@@ -40,12 +41,12 @@ async def index_project(request:Request,project_id:str ,push_request:PushRequest
     )
 
     has_record=True
-    page_no=1
+    page_no=push_request.page_no or 1
     inserted_items_count=0
-    idx=0
+    idx=(page_no-1)*push_request.page_size
    
     while has_record :
-        page_chunks=await chunk_model.get_project_chunks(project_id=project.id,page_no=page_no)
+        page_chunks=await chunk_model.get_project_chunks(project_id=project.id,page_no=page_no,page_size=push_request.page_size)
         if len(page_chunks):
             page_no+=1
 
@@ -56,13 +57,14 @@ async def index_project(request:Request,project_id:str ,push_request:PushRequest
         idx += len(page_chunks)
         is_inserted=False
         try:
-            is_inserted=nlp_controller.index_into_vector_db(
+            is_inserted=await run_in_threadpool(nlp_controller.index_into_vector_db,
                 project=project,
                 chunks=page_chunks,
                 chunks_ids=chunks_ids,
                 do_reset=bool(push_request.do_reset and page_no == 2)
             )
-            inserted_items_count+=len(page_chunks)
+            if is_inserted:
+                inserted_items_count+=len(page_chunks)
             logger.info(f"chunk id: {page_chunks[0].id}")
             logger.info(f"Index result: {is_inserted}")
             logger.info(f"Chunks count: {len(page_chunks)}")
@@ -75,9 +77,17 @@ async def index_project(request:Request,project_id:str ,push_request:PushRequest
             status_code=status.HTTP_400_BAD_REQUEST,
             content={
                 "signal": ResponseSignal.INSERT_INTO_VECTORDB_ERROR.value,
-                 "inserted_items_count":inserted_items_count
+                 "inserted_items_count":inserted_items_count,
+                 "failed_page":page_no-1
             }
         )
+        if push_request.page_no is not None:
+            return JSONResponse(content={
+                "signal": ResponseSignal.INSERT_INTO_VECTORDB_SUCCESS.value,
+                "inserted_items_count": inserted_items_count,
+                "page_no": push_request.page_no,
+                "has_more": len(page_chunks) == push_request.page_size,
+            })
         
         
 
