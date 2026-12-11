@@ -13,6 +13,15 @@ character overlap; both can be adjusted in the process request. Set
 `do_reset` when reprocessing a project to avoid duplicate stored chunks, then
 rebuild its vector index with `/api/v1/nlp/index/push/{project_id}`.
 
+## Retrieval
+
+Search and question answering use hybrid retrieval: dense Qdrant similarity
+plus BM25 matching of names and terms in stored chunk text. Reciprocal rank
+fusion merges both candidate lists, and results include the chunk's source
+metadata. The lexical side scans the local Qdrant collection at query time;
+for large book collections, replace it with a dedicated sparse or full-text
+index before production use. Existing collections do not need reindexing.
+
 ## Requirements
 
 - Python 3.8 or later
