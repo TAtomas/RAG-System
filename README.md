@@ -2,6 +2,17 @@
 
 This is a minimal implementation of the RAG model for question answering.
 
+## Book chunking
+
+The `/api/v1/data/process/{project_id}` endpoint splits each book page into
+paragraph-aware chunks. It recognizes explicit chapter/section headings,
+joins line breaks produced by OCR within paragraphs, and keeps the source
+page, file name, section and chunk order in metadata. OCR spelling and dates
+are not changed. The default `chunk_size` is 2000 characters with a 250
+character overlap; both can be adjusted in the process request. Set
+`do_reset` when reprocessing a project to avoid duplicate stored chunks, then
+rebuild its vector index with `/api/v1/nlp/index/push/{project_id}`.
+
 ## Requirements
 
 - Python 3.8 or later
@@ -56,4 +67,3 @@ $ uvicorn main:app --reload --host 0.0.0.0 --port 5000
 
 ## POSTMAN Collection 
 Download the POSTMAN collection from [/assest/mini-rag-app.postman_collection.json](/assest/mini-rag-app.postman_collection.json)
- 
